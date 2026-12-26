@@ -41,6 +41,9 @@ jobs:
       - name: Type check
         if: ${{ !cancelled() }}
         run: npm run typecheck
+      - name: Lint GitHub Actions workflows
+        if: ${{ !cancelled() }}
+        uses: raven-actions/actionlint@v2.3.0
   test:
     name: Test (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
