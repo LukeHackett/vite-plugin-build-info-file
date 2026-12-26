@@ -82,8 +82,10 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      # Lets the summary step list the jobs of this run, including each matrix entry.
+      # Lets the summary and comment steps list the jobs of this run, including each matrix entry.
       actions: read
+      # Lets the comment step post and update the per-Node-version comments.
+      pull-requests: write
     steps:
       - name: Summarise job results
         # A failure to write the summary must not decide whether the build passes.
@@ -99,14 +101,89 @@ jobs:
             echo
             echo "| Status | Job | Node |"
             echo "| --- | --- | --- |"
-            gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs" --paginate --jq '
-              .jobs[]
-              | select(.name != "Build status")
+            gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[]' | jq -r '
+              select(.name != "Build status")
               | ({success: "✅", failure: "❌", cancelled: "🚫", skipped: "⏭️", timed_out: "⏱️", in_progress: "⏳"}[.conclusion // "in_progress"] // "❔") as $status
               | ((.name | capture("\\(Node (?<version>[^)]+)\\)") | .version) // "-") as $node
               | "| \($status) | \(.name) | \($node) |"
             '
           } >> "$GITHUB_STEP_SUMMARY"
+      # One sticky comment per Node version, found again on later runs through a hidden marker on its
+      # first line. Pull requests from forks and from Dependabot get a read-only token, so this step
+      # may fail there without affecting the result.
+      - name: Comment on pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          api="repos/$REPOSITORY"
+
+          # A cancelled run still reaches this job, so skip it when a newer commit has superseded it.
+          current_sha=$(gh api "$api/pulls/$PR_NUMBER" --jq '.head.sha')
+          if [[ "$current_sha" != "$HEAD_SHA" ]]; then
+            echo "A newer commit has been pushed, leaving the comments to its run."
+            exit 0
+          fi
+
+          jobs=$(gh api "$api/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[]' | jq -s '.')
+          comments=$(jq -c --arg sha "${HEAD_SHA:0:7}" --arg attempt "$RUN_ATTEMPT" '
+            def icon: ({success: "✅", failure: "❌", cancelled: "🚫", skipped: "⏭️", timed_out: "⏱️", in_progress: "⏳"}[.conclusion // "in_progress"] // "❔");
+            .[]
+            | select(.name | test("^Test \\(Node .+\\)$"))
+            | (.name | capture("^Test \\(Node (?<version>.+)\\)$") | .version) as $version
+            | ((.completed_at | fromdate) - (.started_at | fromdate)) as $seconds
+            | {
+                marker: "<!-- build-status:\($version) -->",
+                body: (
+                  [
+                    "<!-- build-status:\($version) -->",
+                    "## \(icon) Node \($version)",
+                    "",
+                    "| Status | Step |",
+                    "| --- | --- |"
+                  ]
+                  + [.steps[] | select(.name | test("^(Set up job|Post |Complete job)") | not) | "| \(icon) | \(.name) |"]
+                  + ["", "commit `\($sha)` · attempt \($attempt) · \($seconds)s · [View job](\(.html_url))"]
+                  | join("\n")
+                )
+              }
+          ' <<< "$jobs")
+          if [[ -z "$comments" ]]; then
+            echo "No Node version jobs found."
+            exit 0
+          fi
+
+          existing=$(gh api "$api/issues/$PR_NUMBER/comments" --paginate --jq '
+            .[]
+            | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- build-status:")))
+            | {id, marker: (.body | split("\n")[0])}
+          ' | jq -s '.')
+
+          while IFS= read -r comment; do
+            marker=$(jq -r '.marker' <<< "$comment")
+            body=$(jq -r '.body' <<< "$comment")
+            id=$(jq -r --arg marker "$marker" 'map(select(.marker == $marker)) | first | .id // empty' <<< "$existing")
+            if [[ -n "$id" ]]; then
+              gh api --method PATCH "$api/issues/comments/$id" -f body="$body" > /dev/null
+            else
+              gh api --method POST "$api/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
+            fi
+          done <<< "$comments"
+
+          # Remove the comments of Node versions that are no longer in the matrix.
+          current_markers=$(jq -r '.marker' <<< "$comments")
+          while IFS=$'\t' read -r id marker; do
+            if ! grep -qxF "$marker" <<< "$current_markers"; then
+              gh api --method DELETE "$api/issues/comments/$id" > /dev/null
+            fi
+          done < <(jq -r '.[] | [.id, .marker] | @tsv' <<< "$existing")
       - name: Check job results
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
