@@ -26,7 +26,7 @@ coverage
 
 ### Reports ###
 *.sarif
-junit.xml
+test-results.json
 
 ### Editor ###
 .vscode/*
