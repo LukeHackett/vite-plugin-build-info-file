@@ -50,6 +50,7 @@
     "typecheck": "tsc --noEmit",
     "validate": "npm run lint && npm run spell && npm run typecheck",
     "test": "vitest run --coverage",
+    "test:ci": "vitest run --coverage --reporter=default --reporter=json --outputFile.json=test-results.json",
     "test:watch": "vitest watch --coverage",
     "build": "tsdown"
   },
