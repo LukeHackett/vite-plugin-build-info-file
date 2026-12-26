@@ -1,0 +1,5 @@
+# Default to normalized LF line endings for all text files
+* text=auto eol=lf
+
+# Keep lockfiles and build/vendor artifacts out of default GitHub diff noise
+package-lock.json linguist-generated
