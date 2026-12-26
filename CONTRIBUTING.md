@@ -9,12 +9,14 @@ Thank you for your interest in contributing to this project! To ensure a smooth 
 
 2. **Clone your fork**
    Clone the forked repository to your local machine:
+
    ```bash
    git clone https://github.com/your-username/vite-plugin-build-info-file.git
    ```
 
 3. **Create a new branch**
    It's important to make changes in a separate branch, not on `main`. Create a new branch for your work:
+
    ```bash
    git checkout -b your-branch-name
    ```
@@ -24,6 +26,7 @@ Thank you for your interest in contributing to this project! To ensure a smooth 
 
 5. **Commit your changes**
    Once you're satisfied with the changes, commit them with a clear message describing the modifications:
+
    ```bash
    git add .
    git commit -m "Your detailed commit message"
@@ -31,6 +34,7 @@ Thank you for your interest in contributing to this project! To ensure a smooth 
 
 6. **Push your changes**
    Push your branch to your fork:
+
    ```bash
    git push origin your-branch-name
    ```
@@ -47,13 +51,13 @@ You need Node.js 22 or later. The version in [`.nvmrc`](./.nvmrc) is the one CI 
 npm ci
 ```
 
-| Command            | What it does                                                    |
-| ------------------ | --------------------------------------------------------------- |
-| `npm run validate` | Runs the linter, the spell check, and the TypeScript type check |
-| `npm test`         | Runs the unit tests with Vitest and checks the coverage         |
-| `npm run build`    | Builds the package into `dist`                                  |
-| `npm start`        | Rebuilds the package when a file changes                        |
-| `npm run lint:fix` | Fixes auto-fixable lint problems                                |
+| Command                  | What it does                                               |
+| ------------------------ | ---------------------------------------------------------- |
+| `npm run validate`       | Runs Biome, the spell check, and the TypeScript type check |
+| `npm test`               | Runs the unit tests with Vitest and checks the coverage    |
+| `npm run build`          | Builds the package into `dist`                             |
+| `npm start`              | Rebuilds the package when a file changes                   |
+| `npm run lint:biome:fix` | Fixes formatting and auto-fixable lint problems            |
 
 CI runs the same checks on every pull request, so run `npm run validate` and `npm test` before you push.
 
@@ -61,16 +65,16 @@ CI runs the same checks on every pull request, so run `npm run validate` and `np
 
 Every pull request should have at least one label. Labels decide which section of the release notes the change appears in (see [`.github/release.yml`](./.github/release.yml)). A pull request without a matching label is listed under "Other Changes".
 
-| Label                | Use it for                                                        | Release notes section |
-| -------------------- | ----------------------------------------------------------------- | --------------------- |
-| `breaking-change`    | Changes that are not backwards compatible                         | Breaking Changes      |
-| `security`           | Fixes or hardening for a security issue                           | Security              |
-| `enhancement`        | New functionality or improvements                                 | New Features          |
-| `bug`                | Bug fixes                                                         | Bug Fixes             |
-| `documentation`      | Documentation-only changes                                        | Documentation         |
-| `dependencies`       | Dependency updates                                                | Dependencies          |
-| `chore`              | Changes that do not affect behaviour, such as CI and tooling      | Maintenance           |
-| `ignore-for-release` | Changes that should not appear in the release notes               | Excluded              |
+| Label                | Use it for                                                   | Release notes section |
+| -------------------- | ------------------------------------------------------------ | --------------------- |
+| `breaking-change`    | Changes that are not backwards compatible                    | Breaking Changes      |
+| `security`           | Fixes or hardening for a security issue                      | Security              |
+| `enhancement`        | New functionality or improvements                            | New Features          |
+| `bug`                | Bug fixes                                                    | Bug Fixes             |
+| `documentation`      | Documentation-only changes                                   | Documentation         |
+| `dependencies`       | Dependency updates                                           | Dependencies          |
+| `chore`              | Changes that do not affect behaviour, such as CI and tooling | Maintenance           |
+| `ignore-for-release` | Changes that should not appear in the release notes          | Excluded              |
 
 If a pull request fits more than one label, it appears under the first matching section in the order listed above. Add `breaking-change` whenever existing users would need to change something.
 

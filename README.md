@@ -46,16 +46,16 @@ npm install --save-dev vite-plugin-build-info-file
 
 ```ts
 // vite.config.js
-import { defineConfig } from "vite";
-import buildInfoFile from "vite-plugin-build-info-file";
+import { defineConfig } from 'vite';
+import buildInfoFile from 'vite-plugin-build-info-file';
 
 export default defineConfig({
   plugins: [
     buildInfoFile({
       /* (optional) pass your config */
-    })
-  ]
-})
+    }),
+  ],
+});
 ```
 
 The default configuration will result in an `info.json` file (see example below) being emitted within the `dist` folder of your project
@@ -124,22 +124,22 @@ An example implementation is shown below:
 
 ```ts
 // vite.config.js
-import { defineConfig } from "vite";
-import buildInfoFile from "vite-plugin-build-info-file";
+import { defineConfig } from 'vite';
+import buildInfoFile from 'vite-plugin-build-info-file';
 
 const helloWorldContributor: Contributor<ContributorConfig> = (config: ContributorConfig): Promise<Json> => {
   return Promise.resolve({ message: 'Hello World!' });
-}
+};
 
 export default defineConfig({
   plugins: [
     buildInfoFile({
       contributors: {
-        myContributor: helloWorldContributor
-      }
-    })
-  ]
-})
+        myContributor: helloWorldContributor,
+      },
+    }),
+  ],
+});
 ```
 
 This will generate the following `info.json` file:

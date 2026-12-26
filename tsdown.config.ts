@@ -1,6 +1,5 @@
 import { defineConfig } from 'tsdown';
 
-// eslint-disable-next-line import-x/no-default-export
 export default defineConfig({
   // Keep the exports.default shape that consumers of the tsup build relied on
   cjsDefault: false,

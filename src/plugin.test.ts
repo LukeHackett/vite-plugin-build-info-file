@@ -1,5 +1,4 @@
-import type { Plugin, PluginOption, ViteDevServer } from 'vite';
-import { Rollup } from 'vite'; // eslint-disable-line import-x/named
+import type { Plugin, PluginOption, Rollup, ViteDevServer } from 'vite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockDeep } from 'vitest-mock-extended';
 

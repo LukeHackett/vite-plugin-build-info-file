@@ -1,6 +1,6 @@
-import * as http from 'node:http';
+import type * as http from 'node:http';
 
-import * as vite from 'vite';
+import type * as vite from 'vite';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockDeep } from 'vitest-mock-extended';
 

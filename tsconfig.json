@@ -13,7 +13,7 @@
     "noUncheckedIndexedAccess": true,
     "noUnusedParameters": true,
     "skipLibCheck": true,
-    "strict": true,
+    "strict": true
   },
   "exclude": ["dist", "node_modules"]
 }

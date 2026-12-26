@@ -1,6 +1,6 @@
-import * as http from 'node:http';
+import type * as http from 'node:http';
 
-import * as vite from 'vite';
+import type * as vite from 'vite';
 
 import { GitInfoContributor } from './contributors/git.ts';
 import { NodeInfoContributor } from './contributors/node.ts';
@@ -8,7 +8,7 @@ import { NpmPackageInfoContributor } from './contributors/package.ts';
 import { PlatformInfoContributor } from './contributors/platform.ts';
 import type { BuildInfoFilePluginConfig, Contributor, Json } from './types.ts';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: each contributor takes its own config type, so the shared record cannot name one
 const CONTRIBUTOR_PROVIDERS: Record<string, Contributor<any>> = {
   git: GitInfoContributor,
   node: NodeInfoContributor,
