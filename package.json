@@ -45,6 +45,7 @@
     "lint": "npm run lint:biome",
     "lint:biome": "biome ci .",
     "lint:biome:fix": "biome check --write .",
+    "lint:biome:sarif": "biome ci --reporter=default --reporter=sarif --reporter-file=biome.sarif .",
     "spell": "cspell --no-progress .",
     "typecheck": "tsc --noEmit",
     "validate": "npm run lint && npm run spell && npm run typecheck",
