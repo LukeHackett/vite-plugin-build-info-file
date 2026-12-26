@@ -46,7 +46,7 @@
     "lint:fix": "npm run lint -- --fix",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
-    "spell": "cspell lint \"**/**.{ts,md}\" --config .cspell.json --no-progress",
+    "spell": "cspell --no-progress .",
     "typecheck": "tsc --noEmit",
     "validate": "npm run lint && npm run spell && npm run typecheck",
     "test": "vitest run --coverage",
