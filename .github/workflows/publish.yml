@@ -1,31 +1,71 @@
 name: Publish to NPM
-
 on:
   release:
-    types: [created]
-
+    types:
+      - published
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
 jobs:
   publish-npm:
+    name: Publish to npm
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
-      - name: Check out the code
-        uses: actions/checkout@v7
-      - name: Setup nodejs
-        uses: actions/setup-node@v7
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
         with:
-          node-version: 26
-          registry-url: 'https://registry.npmjs.org'
-      - name: Install dependencies
-        run: npm install
-      - name: Validate the project
-        run: npm run validate
-      - name: Run tests
-        run: npm run test
-      - name: Set package version
-        run: npm version from-git --no-commit-hooks --no-git-tag-version
-      - name: Build the project
-        run: npm run build
-      - name: Publish package on NPM
-        run: npm publish
+          persist-credentials: false
+      - name: Setup NodeJS
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          # No dependency cache: a poisoned cache could end up in the published package.
+          package-manager-cache: false
+      - name: Validate tag
+        id: tag
         env:
+          TAG: ${{ github.event.release.tag_name }}
+          IS_PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          set -euo pipefail
+          semver='^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          if [[ ! "$TAG" =~ $semver ]]; then
+            echo "::error::Tag '$TAG' is not valid semver (expected vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-prerelease)"
+            exit 1
+          fi
+          version="${TAG#v}"
+          if [[ "$version" == *-* ]]; then
+            tag_is_prerelease=true
+            dist_tag=next
+          else
+            tag_is_prerelease=false
+            dist_tag=latest
+          fi
+          if [[ "$tag_is_prerelease" != "$IS_PRERELEASE" ]]; then
+            echo "::error::Tag '$TAG' and the release's pre-release flag ($IS_PRERELEASE) disagree"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
+      - name: Install dependencies
+        run: npm ci
+      - name: Validate
+        run: npm run validate
+      - name: Test
+        run: npm test
+      - name: Set package version
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version
+      - name: Build
+        run: npm run build
+      - name: Publish to npm
+        env:
+          DIST_TAG: ${{ steps.tag.outputs.dist_tag }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --tag "$DIST_TAG"
