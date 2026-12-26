@@ -70,3 +70,51 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+  # The only check the main ruleset needs to require, so changes to the Node matrix never need a
+  # ruleset update. A skipped required check counts as passing, so every result is checked explicitly.
+  build:
+    name: Build status
+    if: ${{ always() }}
+    needs:
+      - lint
+      - test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Lets the summary step list the jobs of this run, including each matrix entry.
+      actions: read
+    steps:
+      - name: Summarise job results
+        # A failure to write the summary must not decide whether the build passes.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Build results"
+            echo
+            echo "| Status | Job | Node |"
+            echo "| --- | --- | --- |"
+            gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs" --paginate --jq '
+              .jobs[]
+              | select(.name != "Build status")
+              | ({success: "✅", failure: "❌", cancelled: "🚫", skipped: "⏭️", timed_out: "⏱️", in_progress: "⏳"}[.conclusion // "in_progress"] // "❔") as $status
+              | ((.name | capture("\\(Node (?<version>[^)]+)\\)") | .version) // "-") as $node
+              | "| \($status) | \(.name) | \($node) |"
+            '
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Check job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          for result in $RESULTS; do
+            if [[ "$result" != "success" ]]; then
+              echo "::error::A required job finished with '$result'"
+              exit 1
+            fi
+          done
