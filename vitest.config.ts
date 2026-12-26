@@ -8,6 +8,9 @@ export default defineConfig({
     coverage: {
       exclude: [...coverageConfigDefaults.exclude, '.lintstagedrc.cjs', '.prettierrc.cjs', 'src/index.ts', 'src/types.ts'],
       provider: 'v8',
+      // The coverage summary is attached to the pull request comments by the build workflow.
+      reporter: [...coverageConfigDefaults.reporter, 'json-summary'],
+      reportOnFailure: true,
       thresholds: {
         100: true,
       },

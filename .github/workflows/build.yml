@@ -41,6 +41,9 @@ jobs:
       - name: Type check
         if: ${{ !cancelled() }}
         run: npm run typecheck
+      - name: Lint GitHub Actions workflows
+        if: ${{ !cancelled() }}
+        uses: raven-actions/actionlint@v2.3.0
   test:
     name: Test (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
@@ -67,3 +70,176 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      # Read by the Build status job, which adds it to the pull request comment of this Node version.
+      - name: Upload coverage summary
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage-${{ matrix.node-version }}
+          path: coverage/coverage-summary.json
+          if-no-files-found: ignore
+          retention-days: 1
+  # The only check the main ruleset needs to require, so changes to the Node matrix never need a
+  # ruleset update. A skipped required check counts as passing, so every result is checked explicitly.
+  build:
+    name: Build status
+    if: ${{ always() }}
+    needs:
+      - lint
+      - test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # Lets the summary and comment steps list the jobs of this run, including each matrix entry.
+      actions: read
+      # Lets the comment step post and update the per-Node-version comments.
+      pull-requests: write
+    steps:
+      - name: Summarise job results
+        # A failure to write the summary must not decide whether the build passes.
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          {
+            echo "## Build results"
+            echo
+            echo "| Status | Job | Node |"
+            echo "| --- | --- | --- |"
+            gh api "repos/$REPOSITORY/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[]' | jq -r '
+              select(.name != "Build status")
+              | ({success: "✅", failure: "❌", cancelled: "🚫", skipped: "⏭️", timed_out: "⏱️", in_progress: "⏳"}[.conclusion // "in_progress"] // "❔") as $status
+              | ((.name | capture("\\(Node (?<version>[^)]+)\\)") | .version) // "-") as $node
+              | "| \($status) | \(.name) | \($node) |"
+            '
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Download coverage summaries
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: coverage-*
+          path: coverage
+      # One sticky comment per Node version, found again on later runs through a hidden marker on its
+      # first line. Pull requests from forks and from Dependabot get a read-only token, so this step
+      # may fail there without affecting the result.
+      - name: Comment on pull request
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          api="repos/$REPOSITORY"
+
+          # A cancelled run still reaches this job, so skip it when a newer commit has superseded it.
+          current_sha=$(gh api "$api/pulls/$PR_NUMBER" --jq '.head.sha')
+          if [[ "$current_sha" != "$HEAD_SHA" ]]; then
+            echo "A newer commit has been pushed, leaving the comments to its run."
+            exit 0
+          fi
+
+          jobs=$(gh api "$api/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[]' | jq -s '.')
+          # The summaries are produced by the test jobs, so only numbers are read from them. A summary
+          # that does not have the expected shape is left out, and its comment says so.
+          coverage='{}'
+          for file in coverage/coverage-*/coverage-summary.json; do
+            [[ -f "$file" ]] || continue
+            version=$(basename "$(dirname "$file")")
+            version="${version#coverage-}"
+            summary=$(jq -c --arg version "$version" '
+              {
+                ($version): (
+                  .total
+                  | with_entries(select(.key | IN("statements", "branches", "functions", "lines")))
+                  | map_values({covered: (.covered | tonumber), total: (.total | tonumber), pct: (.pct | tonumber)})
+                )
+              }
+            ' "$file" 2> /dev/null) || continue
+            coverage=$(jq -c --argjson summary "$summary" '. + $summary' <<< "$coverage")
+          done
+
+          comments=$(jq -c --argjson coverage "$coverage" --arg sha "${HEAD_SHA:0:7}" --arg attempt "$RUN_ATTEMPT" '
+            def icon: ({success: "✅", failure: "❌", cancelled: "🚫", skipped: "⏭️", timed_out: "⏱️", in_progress: "⏳"}[.conclusion // "in_progress"] // "❔");
+            .[]
+            | select(.name | test("^Test \\(Node .+\\)$"))
+            | (.name | capture("^Test \\(Node (?<version>.+)\\)$") | .version) as $version
+            | ((.completed_at | fromdate) - (.started_at | fromdate)) as $seconds
+            | {
+                marker: "<!-- build-status:\($version) -->",
+                body: (
+                  [
+                    "<!-- build-status:\($version) -->",
+                    "## \(icon) Node \($version)",
+                    "",
+                    "| Status | Step |",
+                    "| --- | --- |"
+                  ]
+                  + [.steps[] | select(.name | test("^(Set up job|Post |Complete job)") | not) | "| \(icon) | \(.name) |"]
+                  + (
+                    $coverage[$version] as $summary
+                    | if $summary then
+                      ["", "**Coverage**", "", "| Metric | Covered | % |", "| --- | --- | --- |"]
+                      + [
+                        [["Statements", "statements"], ["Branches", "branches"], ["Functions", "functions"], ["Lines", "lines"]][] as [$label, $key]
+                        | ($summary[$key] // empty)
+                        | "| \($label) | \(.covered)/\(.total) | \(.pct)% |"
+                      ]
+                    else
+                      ["", "_No coverage report was produced._"]
+                    end
+                  )
+                  + ["", "commit `\($sha)` · attempt \($attempt) · \($seconds)s · [View job](\(.html_url))"]
+                  | join("\n")
+                )
+              }
+          ' <<< "$jobs")
+          if [[ -z "$comments" ]]; then
+            echo "No Node version jobs found."
+            exit 0
+          fi
+
+          existing=$(gh api "$api/issues/$PR_NUMBER/comments" --paginate --jq '
+            .[]
+            | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- build-status:")))
+            | {id, marker: (.body | split("\n")[0])}
+          ' | jq -s '.')
+
+          while IFS= read -r comment; do
+            marker=$(jq -r '.marker' <<< "$comment")
+            body=$(jq -r '.body' <<< "$comment")
+            id=$(jq -r --arg marker "$marker" 'map(select(.marker == $marker)) | first | .id // empty' <<< "$existing")
+            if [[ -n "$id" ]]; then
+              gh api --method PATCH "$api/issues/comments/$id" -f body="$body" > /dev/null
+            else
+              gh api --method POST "$api/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
+            fi
+          done <<< "$comments"
+
+          # Remove the comments of Node versions that are no longer in the matrix.
+          current_markers=$(jq -r '.marker' <<< "$comments")
+          while IFS=$'\t' read -r id marker; do
+            if ! grep -qxF "$marker" <<< "$current_markers"; then
+              gh api --method DELETE "$api/issues/comments/$id" > /dev/null
+            fi
+          done < <(jq -r '.[] | [.id, .marker] | @tsv' <<< "$existing")
+      - name: Check job results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          set -euo pipefail
+          for result in $RESULTS; do
+            if [[ "$result" != "success" ]]; then
+              echo "::error::A required job finished with '$result'"
+              exit 1
+            fi
+          done

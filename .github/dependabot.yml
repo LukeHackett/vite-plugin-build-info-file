@@ -8,6 +8,8 @@ updates:
       day: sunday
       time: "08:00"
       timezone: "Europe/London"
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "chore"
       include: "scope"
@@ -26,6 +28,9 @@ updates:
       day: sunday
       time: "08:00"
       timezone: "Europe/London"
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
     commit-message:
       prefix: "chore"
       include: "scope"

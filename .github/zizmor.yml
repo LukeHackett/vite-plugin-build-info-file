@@ -1,0 +1,6 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # Allow version tags (e.g. actions/checkout@v7.0.1) instead of requiring commit SHAs.
+        "*": ref-pin
