@@ -68,7 +68,7 @@
     "cspell": "10.7.0",
     "husky": "9.1.7",
     "rimraf": "6.1.5",
-    "tsdown": "0.23.10",
+    "tsdown": "0.23.11",
     "typescript": "6.0.3",
     "vitest": "5.1.2",
     "vitest-mock-extended": "6.0.1"
