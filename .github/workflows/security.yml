@@ -40,6 +40,16 @@ jobs:
         # The Build workflow already gates on Biome, so only the report matters here.
         continue-on-error: true
         run: npm run lint:biome:sarif
+      # Biome writes absolute paths, which code scanning cannot match to files in the repository. Without
+      # this, alerts have no file link and are not shown on the pull request.
+      - name: Make Biome SARIF paths relative
+        if: ${{ !cancelled() && hashFiles('biome.sarif') != '' }}
+        run: |
+          set -euo pipefail
+          jq --arg root "$GITHUB_WORKSPACE/" '
+            walk(if type == "object" and ((.uri? | type) == "string") then .uri |= ltrimstr($root) else . end)
+          ' biome.sarif > biome.relative.sarif
+          mv biome.relative.sarif biome.sarif
       - name: Publish Biome SARIF report
         if: ${{ !cancelled() && hashFiles('biome.sarif') != '' }}
         uses: github/codeql-action/upload-sarif@v4.39.7
