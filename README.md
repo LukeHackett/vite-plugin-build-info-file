@@ -31,6 +31,7 @@
 - Generates a json file within the build folder for serving alongside the application.
 - Supports `git`, `node`, `package.json` and `platform` contributors out of the box.
 - Supports custom contributors for integrating with custom data sources.
+- Serves the same file from the Vite dev server, generated on every request.
 
 <!-- Getting Started -->
 ## Installation
@@ -41,11 +42,13 @@ You can add it as a dev dependency via your package manager of choice, e.g. NPM,
 npm install --save-dev vite-plugin-build-info-file
 ```
 
+The plugin requires Node.js 22 or later and Vite 5, 6, 7 or 8.
+
 <!-- Usage -->
 ## Usage
 
 ```ts
-// vite.config.js
+// vite.config.ts
 import { defineConfig } from 'vite';
 import buildInfoFile from 'vite-plugin-build-info-file';
 
@@ -58,7 +61,9 @@ export default defineConfig({
 });
 ```
 
-The default configuration will result in an `info.json` file (see example below) being emitted within the `dist` folder of your project
+The default configuration will result in an `info.json` file (see example below) being emitted within the `dist` folder of your project.
+
+While the Vite dev server is running, the same content is served at `/info.json`, and is generated again on every request. If you change the `filename` option, the dev server path changes with it.
 
 ```json
 {
@@ -123,9 +128,9 @@ Each contributor should implement the `Contributor` type, which is a function th
 An example implementation is shown below:
 
 ```ts
-// vite.config.js
+// vite.config.ts
 import { defineConfig } from 'vite';
-import buildInfoFile from 'vite-plugin-build-info-file';
+import buildInfoFile, { type Contributor, type ContributorConfig, type Json } from 'vite-plugin-build-info-file';
 
 const helloWorldContributor: Contributor<ContributorConfig> = (config: ContributorConfig): Promise<Json> => {
   return Promise.resolve({ message: 'Hello World!' });
@@ -147,7 +152,7 @@ This will generate the following `info.json` file:
 ```json
 {
   "myContributor": {
-    "message": "Hello World"
+    "message": "Hello World!"
   }
   // other contributors have been omitted
 }
@@ -166,4 +171,4 @@ If you encounter any other bugs or need some other features feel free to open an
 
 ## License
 
-Distributed under the MIT License. See [LICENSE.md](./LICENSE) for more information.
+Distributed under the MIT License. See [LICENSE](./LICENSE) for more information.
