@@ -1,4 +1,4 @@
-import { Commit, getLastCommit, GetLastCommitCallback } from 'git-last-commit';
+import { type Commit, type GetLastCommitCallback, getLastCommit } from 'git-last-commit';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { GitContributorConfig, Json } from '../types.ts';

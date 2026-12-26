@@ -1,7 +1,7 @@
 {
   "recommendations": [
     "editorconfig.editorconfig",
-    "dbaeumer.vscode-eslint",
+    "biomejs.biome",
     "streetsidesoftware.code-spell-checker",
     "bierner.markdown-preview-github-styles",
     "github.vscode-github-actions"

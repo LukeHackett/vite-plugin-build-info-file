@@ -1,4 +1,5 @@
 {
+  "editor.defaultFormatter": "biomejs.biome",
   "markdown-preview-github-styles.colorTheme": "light",
   "workbench.colorCustomizations": {
     "editorInfo.foreground": "#ff0000"

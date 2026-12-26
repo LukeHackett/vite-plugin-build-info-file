@@ -51,13 +51,13 @@ You need Node.js 22 or later. The version in [`.nvmrc`](./.nvmrc) is the one CI 
 npm ci
 ```
 
-| Command            | What it does                                                    |
-| ------------------ | --------------------------------------------------------------- |
-| `npm run validate` | Runs the linter, the spell check, and the TypeScript type check |
-| `npm test`         | Runs the unit tests with Vitest and checks the coverage         |
-| `npm run build`    | Builds the package into `dist`                                  |
-| `npm start`        | Rebuilds the package when a file changes                        |
-| `npm run lint:fix` | Fixes auto-fixable lint problems                                |
+| Command                  | What it does                                               |
+| ------------------------ | ---------------------------------------------------------- |
+| `npm run validate`       | Runs Biome, the spell check, and the TypeScript type check |
+| `npm test`               | Runs the unit tests with Vitest and checks the coverage    |
+| `npm run build`          | Builds the package into `dist`                             |
+| `npm start`              | Rebuilds the package when a file changes                   |
+| `npm run lint:biome:fix` | Fixes formatting and auto-fixable lint problems            |
 
 CI runs the same checks on every pull request, so run `npm run validate` and `npm test` before you push.
 

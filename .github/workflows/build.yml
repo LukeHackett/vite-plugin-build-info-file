@@ -32,9 +32,8 @@ jobs:
         run: npm ci
       # The checks run even when an earlier one fails, so a single run
       # reports every problem instead of stopping at the first.
-      - name: Lint
-        if: ${{ !cancelled() }}
-        run: npm run lint
+      - name: Biome (lint + format + JSON)
+        run: npm run lint:biome
       - name: Spell check
         if: ${{ !cancelled() }}
         run: npm run spell

@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any -- replaced by the biome-ignore below when ESLint is removed */
 import type * as http from 'node:http';
 
 import type * as vite from 'vite';
