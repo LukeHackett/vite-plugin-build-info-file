@@ -70,6 +70,15 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
+      # Read by the Build status job, which adds it to the pull request comment of this Node version.
+      - name: Upload coverage summary
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: coverage-${{ matrix.node-version }}
+          path: coverage/coverage-summary.json
+          if-no-files-found: ignore
+          retention-days: 1
   # The only check the main ruleset needs to require, so changes to the Node matrix never need a
   # ruleset update. A skipped required check counts as passing, so every result is checked explicitly.
   build:
@@ -108,6 +117,13 @@ jobs:
               | "| \($status) | \(.name) | \($node) |"
             '
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Download coverage summaries
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        continue-on-error: true
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: coverage-*
+          path: coverage
       # One sticky comment per Node version, found again on later runs through a hidden marker on its
       # first line. Pull requests from forks and from Dependabot get a read-only token, so this step
       # may fail there without affecting the result.
@@ -133,7 +149,26 @@ jobs:
           fi
 
           jobs=$(gh api "$api/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[]' | jq -s '.')
-          comments=$(jq -c --arg sha "${HEAD_SHA:0:7}" --arg attempt "$RUN_ATTEMPT" '
+          # The summaries are produced by the test jobs, so only numbers are read from them. A summary
+          # that does not have the expected shape is left out, and its comment says so.
+          coverage='{}'
+          for file in coverage/coverage-*/coverage-summary.json; do
+            [[ -f "$file" ]] || continue
+            version=$(basename "$(dirname "$file")")
+            version="${version#coverage-}"
+            summary=$(jq -c --arg version "$version" '
+              {
+                ($version): (
+                  .total
+                  | with_entries(select(.key | IN("statements", "branches", "functions", "lines")))
+                  | map_values({covered: (.covered | tonumber), total: (.total | tonumber), pct: (.pct | tonumber)})
+                )
+              }
+            ' "$file" 2> /dev/null) || continue
+            coverage=$(jq -c --argjson summary "$summary" '. + $summary' <<< "$coverage")
+          done
+
+          comments=$(jq -c --argjson coverage "$coverage" --arg sha "${HEAD_SHA:0:7}" --arg attempt "$RUN_ATTEMPT" '
             def icon: ({success: "✅", failure: "❌", cancelled: "🚫", skipped: "⏭️", timed_out: "⏱️", in_progress: "⏳"}[.conclusion // "in_progress"] // "❔");
             .[]
             | select(.name | test("^Test \\(Node .+\\)$"))
@@ -150,6 +185,19 @@ jobs:
                     "| --- | --- |"
                   ]
                   + [.steps[] | select(.name | test("^(Set up job|Post |Complete job)") | not) | "| \(icon) | \(.name) |"]
+                  + (
+                    $coverage[$version] as $summary
+                    | if $summary then
+                      ["", "**Coverage**", "", "| Metric | Covered | % |", "| --- | --- | --- |"]
+                      + [
+                        [["Statements", "statements"], ["Branches", "branches"], ["Functions", "functions"], ["Lines", "lines"]][] as [$label, $key]
+                        | ($summary[$key] // empty)
+                        | "| \($label) | \(.covered)/\(.total) | \(.pct)% |"
+                      ]
+                    else
+                      ["", "_No coverage report was produced._"]
+                    end
+                  )
                   + ["", "commit `\($sha)` · attempt \($attempt) · \($seconds)s · [View job](\(.html_url))"]
                   | join("\n")
                 )
