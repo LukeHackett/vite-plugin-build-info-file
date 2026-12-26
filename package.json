@@ -44,6 +44,8 @@
     "prepare": "husky",
     "lint": "eslint . --ext .ts",
     "lint:fix": "npm run lint -- --fix",
+    "lint:biome": "biome ci .",
+    "lint:biome:fix": "biome check --write .",
     "format": "prettier --check .",
     "format:fix": "prettier --write .",
     "spell": "cspell --no-progress .",
@@ -62,6 +64,7 @@
     "ts-deepmerge": "8.0.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@eslint/js": "10.0.1",
     "@types/node": "26.6.12",
     "@vitest/coverage-v8": "5.1.2",

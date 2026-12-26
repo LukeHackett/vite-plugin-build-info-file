@@ -9,6 +9,7 @@
   "words": [
     "dts",
     "lintstagedrc",
-    "vars"
+    "vars",
+    "vcs"
   ]
 }
