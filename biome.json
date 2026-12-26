@@ -35,7 +35,13 @@
         }
       },
       "style": {
-        "noDefaultExport": "error"
+        "noDefaultExport": "error",
+        "useConsistentArrowReturn": {
+          "level": "error",
+          "options": {
+            "style": "always"
+          }
+        }
       },
       "suspicious": {
         "noExplicitAny": "error"
