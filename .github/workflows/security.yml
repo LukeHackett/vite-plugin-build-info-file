@@ -15,6 +15,37 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  biome-sarif:
+    name: Biome code scanning
+    # Scheduled runs only re-audit workflows, so there is nothing new for Biome to report.
+    if: ${{ github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup NodeJS
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Biome SARIF report
+        # The Build workflow already gates on Biome, so only the report matters here.
+        continue-on-error: true
+        run: npm run lint:biome:sarif
+      - name: Publish Biome SARIF report
+        if: ${{ !cancelled() && hashFiles('biome.sarif') != '' }}
+        uses: github/codeql-action/upload-sarif@v4.39.7
+        with:
+          sarif_file: biome.sarif
+          category: biome
   zizmor:
     name: Zizmor
     runs-on: ubuntu-latest
