@@ -19,11 +19,11 @@ export function serveInfoFilePlugin(options: BuildInfoFilePluginConfig = DEFAULT
 
   return {
     apply: 'serve',
-    name: 'build-info-file',
     // eslint-disable-next-line perfectionist/sort-objects
     configureServer(server: ViteDevServer) {
       server.middlewares.use(`/${config.filename}`, serveInfo(config));
     },
+    name: 'build-info-file',
   };
 }
 
@@ -32,7 +32,6 @@ export function buildInfoFilePlugin(options: BuildInfoFilePluginConfig = DEFAULT
 
   return {
     apply: 'build',
-    name: 'build-info-file',
     // eslint-disable-next-line perfectionist/sort-objects
     async buildEnd(error?: Error) {
       if (!error) {
@@ -45,6 +44,7 @@ export function buildInfoFilePlugin(options: BuildInfoFilePluginConfig = DEFAULT
         });
       }
     },
+    name: 'build-info-file',
   };
 }
 

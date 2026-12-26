@@ -4,6 +4,6 @@
     "dbaeumer.vscode-eslint",
     "streetsidesoftware.code-spell-checker",
     "bierner.markdown-preview-github-styles",
-    "github.vscode-github-actions",
+    "github.vscode-github-actions"
   ]
 }

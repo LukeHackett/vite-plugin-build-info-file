@@ -6,10 +6,5 @@
   "dictionaries": ["softwareTerms", "typescript", "node", "npm"],
   "useGitignore": true,
   "ignorePaths": ["package.json", "package-lock.json", ".git", ".github", ".vscode/**"],
-  "words": [
-    "dts",
-    "lintstagedrc",
-    "vars",
-    "vcs"
-  ]
+  "words": ["dts", "lintstagedrc", "vars", "vcs"]
 }

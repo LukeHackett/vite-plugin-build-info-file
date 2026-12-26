@@ -1,4 +1,4 @@
-import { Commit, getLastCommit } from 'git-last-commit';
+import { type Commit, getLastCommit } from 'git-last-commit';
 
 import type { Contributor, GitContributorConfig } from '../types.ts';
 
