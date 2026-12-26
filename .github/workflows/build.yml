@@ -44,6 +44,10 @@ jobs:
       - name: Lint GitHub Actions workflows
         if: ${{ !cancelled() }}
         uses: raven-actions/actionlint@v2.3.0
+      # actionlint only checks the scripts written inside workflows, not the ones next to local actions.
+      - name: Lint shell scripts
+        if: ${{ !cancelled() }}
+        run: shellcheck .github/actions/*/*.sh
   test:
     name: Test (Node ${{ matrix.node-version }})
     runs-on: ubuntu-latest
@@ -119,141 +123,20 @@ jobs:
               | "| \($status) | \(.name) | \($node) |"
             '
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Download test and coverage reports
+      # Pull requests from forks and from Dependabot get a read-only token, so the comments may fail
+      # there without affecting the result.
+      - name: Checkout actions
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
-        continue-on-error: true
-        uses: actions/download-artifact@v8.0.2
+        uses: actions/checkout@v7.0.1
         with:
-          pattern: results-*
-          path: results
-      # One sticky comment per Node version, found again on later runs through a hidden marker on its
-      # first line. Pull requests from forks and from Dependabot get a read-only token, so this step
-      # may fail there without affecting the result.
+          persist-credentials: false
+          sparse-checkout: .github/actions
       - name: Comment on pull request
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_ATTEMPT: ${{ github.run_attempt }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          set -euo pipefail
-          api="repos/$REPOSITORY"
-
-          # A cancelled run still reaches this job, so skip it when a newer commit has superseded it.
-          current_sha=$(gh api "$api/pulls/$PR_NUMBER" --jq '.head.sha')
-          if [[ "$current_sha" != "$HEAD_SHA" ]]; then
-            echo "A newer commit has been pushed, leaving the comments to its run."
-            exit 0
-          fi
-
-          jobs=$(gh api "$api/actions/runs/$RUN_ID/jobs" --paginate --jq '.jobs[]' | jq -s '.')
-          # The reports are produced by the test jobs, so only numbers are read from them. A report that
-          # does not have the expected shape is left out, and its comment says so.
-          tests='{}'
-          coverage='{}'
-          for directory in results/results-*/; do
-            [[ -d "$directory" ]] || continue
-            version="${directory#results/results-}"
-            version="${version%/}"
-            if summary=$(jq -c --arg version "$version" '
-              {
-                ($version): {
-                  passed: (.numPassedTests | tonumber),
-                  failed: (.numFailedTests | tonumber),
-                  skipped: ((.numPendingTests | tonumber) + (.numTodoTests | tonumber))
-                }
-              }
-            ' "${directory}test-results.json" 2> /dev/null); then
-              tests=$(jq -c --argjson summary "$summary" '. + $summary' <<< "$tests")
-            fi
-            if summary=$(jq -c --arg version "$version" '
-              {
-                ($version): (
-                  .total
-                  | with_entries(select(.key | IN("statements", "branches", "functions", "lines")))
-                  | map_values({covered: (.covered | tonumber), total: (.total | tonumber), pct: (.pct | tonumber)})
-                )
-              }
-            ' "${directory}coverage/coverage-summary.json" 2> /dev/null); then
-              coverage=$(jq -c --argjson summary "$summary" '. + $summary' <<< "$coverage")
-            fi
-          done
-          comments=$(jq -c --argjson tests "$tests" --argjson coverage "$coverage" --arg sha "${HEAD_SHA:0:7}" --arg attempt "$RUN_ATTEMPT" '
-            def icon: ({success: "✅", failure: "❌", cancelled: "🚫", skipped: "⏭️", timed_out: "⏱️", in_progress: "⏳"}[.conclusion // "in_progress"] // "❔");
-            .[]
-            | select(.name | test("^Test \\(Node .+\\)$"))
-            | (.name | capture("^Test \\(Node (?<version>.+)\\)$") | .version) as $version
-            | ((.completed_at | fromdate) - (.started_at | fromdate)) as $seconds
-            | {
-                marker: "<!-- build-status:\($version) -->",
-                body: (
-                  [
-                    "<!-- build-status:\($version) -->",
-                    "## \(icon) Node \($version)",
-                    "",
-                    "| Status | Step |",
-                    "| --- | --- |"
-                  ]
-                  + [.steps[] | select(.name | test("^(Set up job|Post |Complete job)") | not) | "| \(icon) | \(.name) |"]
-                  + (
-                    $tests[$version] as $summary
-                    | if $summary then
-                      ["", "**Tests:** \($summary.passed) passed · \($summary.failed) failed · \($summary.skipped) skipped"]
-                    else
-                      ["", "_No test report was produced._"]
-                    end
-                  )
-                  + (
-                    $coverage[$version] as $summary
-                    | if $summary then
-                      ["", "**Coverage**", "", "| Metric | Covered | % |", "| --- | --- | --- |"]
-                      + [
-                        [["Statements", "statements"], ["Branches", "branches"], ["Functions", "functions"], ["Lines", "lines"]][] as [$label, $key]
-                        | ($summary[$key] // empty)
-                        | "| \($label) | \(.covered)/\(.total) | \(.pct)% |"
-                      ]
-                    else
-                      ["", "_No coverage report was produced._"]
-                    end
-                  )
-                  + ["", "commit `\($sha)` · attempt \($attempt) · \($seconds)s · [View job](\(.html_url))"]
-                  | join("\n")
-                )
-              }
-          ' <<< "$jobs")
-          if [[ -z "$comments" ]]; then
-            echo "No Node version jobs found."
-            exit 0
-          fi
-
-          existing=$(gh api "$api/issues/$PR_NUMBER/comments" --paginate --jq '
-            .[]
-            | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- build-status:")))
-            | {id, marker: (.body | split("\n")[0])}
-          ' | jq -s '.')
-
-          while IFS= read -r comment; do
-            marker=$(jq -r '.marker' <<< "$comment")
-            body=$(jq -r '.body' <<< "$comment")
-            id=$(jq -r --arg marker "$marker" 'map(select(.marker == $marker)) | first | .id // empty' <<< "$existing")
-            if [[ -n "$id" ]]; then
-              gh api --method PATCH "$api/issues/comments/$id" -f body="$body" > /dev/null
-            else
-              gh api --method POST "$api/issues/$PR_NUMBER/comments" -f body="$body" > /dev/null
-            fi
-          done <<< "$comments"
-
-          # Remove the comments of Node versions that are no longer in the matrix.
-          current_markers=$(jq -r '.marker' <<< "$comments")
-          while IFS=$'\t' read -r id marker; do
-            if ! grep -qxF "$marker" <<< "$current_markers"; then
-              gh api --method DELETE "$api/issues/comments/$id" > /dev/null
-            fi
-          done < <(jq -r '.[] | [.id, .marker] | @tsv' <<< "$existing")
+        uses: ./.github/actions/build-comments
+        with:
+          github-token: ${{ github.token }}
       - name: Check job results
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

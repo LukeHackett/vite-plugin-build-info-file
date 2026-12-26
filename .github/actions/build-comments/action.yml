@@ -1,0 +1,30 @@
+name: Build comments
+description: >-
+  Post one sticky pull request comment per Node version of the Build workflow, with the result of each
+  step, the test counts and the coverage. It expects the test jobs to be named "Test (Node <version>)" and
+  to upload an artifact named "results-<version>" holding test-results.json and
+  coverage/coverage-summary.json.
+inputs:
+  github-token:
+    description: Token used to read the workflow run and to post the comments, which needs pull-requests write
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Download test and coverage reports
+      # A missing report is reported in the comment instead of failing the build.
+      continue-on-error: true
+      uses: actions/download-artifact@v8.0.2
+      with:
+        pattern: results-*
+        path: results
+    - name: Comment on pull request
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        REPOSITORY: ${{ github.repository }}
+        RUN_ID: ${{ github.run_id }}
+        RUN_ATTEMPT: ${{ github.run_attempt }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      run: bash "$GITHUB_ACTION_PATH/comment.sh"
