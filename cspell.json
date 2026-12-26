@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
+  "version": "0.2",
+  "language": "en-GB",
+  "minWordLength": 3,
+  "dictionaries": ["softwareTerms", "typescript", "node", "npm"],
+  "useGitignore": true,
+  "ignorePaths": ["package.json", "package-lock.json", ".git", ".github", ".vscode/**"],
+  "words": [
+    "dts",
+    "lintstagedrc",
+    "vars"
+  ]
+}
