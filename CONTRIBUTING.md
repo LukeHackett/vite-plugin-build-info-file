@@ -90,7 +90,7 @@ Maintainers only.
 4. Click **Generate release notes**, which groups PRs by label using [`.github/release.yml`](./.github/release.yml). Edit the notes if needed.
 5. Click **Publish release**.
 
-Publishing triggers the [Publish workflow](./.github/workflows/publish.yml). It checks the tag is valid semver and matches the pre-release checkbox, runs `npm run validate` and `npm test`, sets the package version from the tag, builds, and publishes to npm. Stable releases go to the `latest` dist-tag and pre-releases go to `next`.
+Publishing triggers the [Release workflow](./.github/workflows/release.yml). It checks the tag is valid semver and matches the pre-release checkbox, runs `npm run validate` and `npm test`, sets the package version from the tag, builds, and publishes to npm with provenance. It authenticates with npm through trusted publishing, so no npm token is stored in the repository. Stable releases go to the `latest` dist-tag and pre-releases go to `next`.
 
 If the workflow fails, fix the cause and re-run it from the Actions tab. The release stays on GitHub, so nothing needs to be recreated. If the tag itself is wrong, delete the release and its tag and start again.
 

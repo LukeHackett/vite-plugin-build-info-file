@@ -1,4 +1,4 @@
-name: Publish to NPM
+name: Release
 on:
   release:
     types:
@@ -8,12 +8,14 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.release.tag_name }}
   cancel-in-progress: false
 jobs:
-  publish-npm:
+  publish:
     name: Publish to npm
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
+      # Lets npm exchange the workflow's OIDC token for publish rights (trusted publishing) and sign provenance.
+      id-token: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7.0.1
@@ -23,7 +25,6 @@ jobs:
         uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
-          registry-url: https://registry.npmjs.org
           # No dependency cache: a poisoned cache could end up in the published package.
           package-manager-cache: false
       - name: Validate tag
@@ -67,5 +68,4 @@ jobs:
       - name: Publish to npm
         env:
           DIST_TAG: ${{ steps.tag.outputs.dist_tag }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: npm publish --tag "$DIST_TAG"
+        run: npm publish --provenance --tag "$DIST_TAG"
