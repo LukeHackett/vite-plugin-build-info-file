@@ -1,27 +1,69 @@
-name: Build Project
-
+name: Build
 on:
   push:
+    branches:
+      - main
   pull_request:
-
+    branches:
+      - main
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  validate:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup NodeJS
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      # The checks run even when an earlier one fails, so a single run
+      # reports every problem instead of stopping at the first.
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: npm run lint
+      - name: Spell check
+        if: ${{ !cancelled() }}
+        run: npm run spell
+      - name: Type check
+        if: ${{ !cancelled() }}
+        run: npm run typecheck
+  test:
+    name: Test (Node ${{ matrix.node-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     strategy:
       matrix:
+        # 22 and 24 are kept for backwards compatibility, 26 matches .nvmrc.
         node-version: [22.x, 24.x, 26.x]
     steps:
-      - name: Check out the code
-        uses: actions/checkout@v7
-      - name: Setup nodejs ${{ matrix.node-version }}
-        uses: actions/setup-node@v7
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup NodeJS ${{ matrix.node-version }}
+        uses: actions/setup-node@v7.2.0
         with:
           node-version: ${{ matrix.node-version }}
+          cache: npm
       - name: Install dependencies
-        run: npm install
-      - name: Validate the project
-        run: npm run validate
-      - name: Run tests
-        run: npm run test
-      - name: Build the project
+        run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Build
         run: npm run build
