@@ -53,6 +53,29 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "dist_tag=$dist_tag" >> "$GITHUB_OUTPUT"
+      # A release can be created from any branch, and a tag can point at a commit that was never reviewed or
+      # merged. Only publish the commit that was checked out when it is part of the default branch.
+      - name: Check the release is on the default branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          if ! status=$(gh api "repos/$REPOSITORY/compare/$DEFAULT_BRANCH...$sha" --jq .status); then
+            echo "::error::Could not compare commit $sha with $DEFAULT_BRANCH, so it is not known to be on it."
+            exit 1
+          fi
+          case "$status" in
+            identical | behind)
+              echo "Commit $sha is on $DEFAULT_BRANCH."
+              ;;
+            *)
+              echo "::error::Commit $sha is not on $DEFAULT_BRANCH (compare status: $status). Create the release from a commit that has been merged into $DEFAULT_BRANCH."
+              exit 1
+              ;;
+          esac
       - name: Install dependencies
         run: npm ci
       - name: Validate
