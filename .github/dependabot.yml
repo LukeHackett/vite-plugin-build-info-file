@@ -1,7 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: "github-actions"
-    directory: "/"
+    # "/" covers the workflows. Local actions are not found from there, so list them too.
+    directories:
+      - "/"
+      - "/.github/actions/*"
     open-pull-requests-limit: 10
     schedule:
       interval: "weekly"
